@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Космический защитник PRO</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: none;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0c1445, #1a237e);
+            color: white;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 80vh;
+        }
+        
+        #gameCanvas {
+            background: linear-gradient(to bottom, #0c1445, #1a237e);
+            border: 3px solid #3949ab;
+            border-radius: 15px;
+            display: block;
+            width: 100%;
+            height: 100%;
+            box-shadow: 0 0 30px rgba(79, 195, 247, 0.3);
+        }
+        
+        #uiContainer {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 10;
+        }
+        
+        #score, #lives, #level {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            backdrop-filter: blur(10px);
+            border: 1px solid #4fc3f7;
+        }
+        
+        #powerUpIndicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 15px;
+            z-index: 20;
+            text-align: center;
+        }
+        
+        #gameOverScreen, #levelUpScreen, #pauseScreen {
+            display: none;
+        }
+        
+        h1 {
+            color: #4fc3f7;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 0 15px #4fc3f7;
+            font-size: 2.5em;
+        }
+        
+        h2 {
+            color: #ffeb3b;
+            margin: 15px 0;
+            text-shadow: 0 0 10px #ffeb3b;
+        }
+        
+        button {
+            background: linear-gradient(to bottom, #4fc3f7, #0292c9);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 25px;
+            margin: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #0277bd;
+            transition: all 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #0277bd;
+        }
+        
+        button:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+            color: #b3e5fc;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .stats {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 15px;
+            margin: 10px 0;
+            backdrop-filter: blur(10px);
+        }
+        
+        .leaderboard {
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 15px 0;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .power-up {
+            animation: glow 1s infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { box-shadow: 0 0 5px #4fc3f7; }
+            to { box-shadow: 0 0 20px #4fc3f7; }
+        }
+        
+        .explosion {
+            position: absolute;
+            pointer-events: none;
+            animation: explode 0.5s ease-out;
+        }
+        
+        @keyframes explode {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="uiContainer">
+            <div id="score">Очки: 0</div>
+            <div id="level">Уровень: 1</div>
+            <div id="lives">❤️❤️❤️</div>
+        </div>
+        
+        <div id="powerUpIndicator"></div>
+        
+        <div id="startScreen" class="screen">
+            <h1>🌌 КОСМИЧЕСКИЙ<br>ЗАЩИТНИК PRO</h1>
+            <div class="stats">
+                <div>Рекорд: <span id="highScore">0</span></div>
+                <div>Уровень: <span id="maxLevel">1</span></div>
+            </div>
+            <button id="startButton">🚀 СТАРТ</button>
+            <button id="showLeaderboard">🏆 Таблица рекордов</button>
+            <div class="controls">
+                👈 Левая часть - движение влево<br>
+                👉 Правая часть - движение вправо<br>
+                👇 Низ экрана - стрельба<br>
+                ⏸️ Двойное касание - пауза
+            </div>
+        </div>
+        
+        <div id="leaderboardScreen" class="screen">
+            <h1>🏆 ТАБЛИЦА РЕКОРДОВ</h1>
+            <div class="leaderboard" id="leaderboardList">
+                <!-- Лидерборд будет заполняться динамически -->
+            </div>
+            <button id="backToMenu">🔙 Назад</button>
+        </div>
+        
+        <div id="levelUpScreen" class="screen">
+            <h1>🎉 УРОВЕНЬ ПОВЫШЕН!</h1>
+            <h2 id="newLevelText">Уровень 2</h2>
+            <div class="stats">
+                <div>Следующий уровень через: <span id="nextLevelScore">500</span> очков</div>
+            </div>
+            <button id="continueButton">Продолжить</button>
+        </div>
+        
+        <div id="gameOverScreen" class="screen">
+            <h1>💥 ИГРА ОКОНЧЕНА</h1>
+            <div class="stats">
+                <div>Ваш счёт: <span id="finalScore">0</span></div>
+                <div>Достигнутый уровень: <span id="finalLevel">1</span></div>
+                <div>Уничтожено астероидов: <span id="asteroidsDestroyed">0</span></div>
+            </div>
+            <button id="restartButton">🔄 ИГРАТЬ СНОВА</button>
+            <button id="menuButton">📋 МЕНЮ</button>
+        </div>
+        
+        <div id="pauseScreen" class="screen">
+            <h1>⏸️ ПАУЗА</h1>
+            <button id="resumeButton">▶️ Продолжить</button>
+            <button id="quitButton">📋 В меню</button>
+        </div>
+    </div>
+
+    <script>
+        // Элементы DOM
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const screens = {
+            start: document.getElementById('startScreen'),
+            leaderboard: document.getElementById('leaderboardScreen'),
+            levelUp: document.getElementById('levelUpScreen'),
+            gameOver: document.getElementById('gameOverScreen'),
+            pause: document.getElementById('pauseScreen')
+        };
+        
+        const uiElements = {
+            score: document.getElementById('score'),
+            level: document.getElementById('level'),
+            lives: document.getElementById('lives'),
+            powerUp: document.getElementById('powerUpIndicator'),
+            highScore: document.getElementById('highScore'),
+            maxLevel: document.getElementById('maxLevel'),
+            finalScore: document.getElementById('finalScore'),
+            finalLevel: document.getElementById('finalLevel'),
+            asteroidsDestroyed: document.getElementById('asteroidsDestroyed'),
+            newLevelText: document.getElementById('newLevelText'),
+            nextLevelScore: document.getElementById('nextLevelScore'),
+            leaderboardList: document.getElementById('leaderboardList')
+        };
+
+        // Кнопки
+        const buttons = {
+            start: document.getElementById('startButton'),
+            restart: document.getElementById('restartButton'),
+            menu: document.getElementById('menuButton'),
+            showLeaderboard: document.getElementById('showLeaderboard'),
+            backToMenu: document.getElementById('backToMenu'),
+            continue: document.getElementById('continueButton'),
+            resume: document.getElementById('resumeButton'),
+            quit: document.getElementById('quitButton')
+        };
+
+        // Размеры canvas
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        }
+
+        // Игровые переменные
+        let player, bullets, asteroids, powerUps, explosions, particles;
+        let score, highScore, level, lives, asteroidsDestroyed;
+        let gameRunning, gamePaused, lastAsteroidTime, lastPowerUpTime;
+        let leftTouch = false, rightTouch = false, shootTouch = false;
+        let powerUpActive = false, powerUpType = '', powerUpEndTime = 0;
+        let lastTapTime = 0;
+
+        // Звуковые эффекты
+        const audio = {
+            shoot: new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=="),
+            explosion: new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=="),
+            powerUp: new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=="),
+            levelUp: new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==")
+        };
+
+        // Настройка звуков (заглушки - в реальной игре нужны настоящие звуковые файлы)
+        Object.values(audio).forEach(sound => {
+            sound.volume = 0.3;
+        });
+
+        // Класс игрока
+        class Player {
+            constructor() {
+                this.width = 40;
+                this.height = 60;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - this.height - 20;
+                this.speed = 8;
+                this.color = '#4fc3f7';
+                this.shootCooldown = 0;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                // Корпус корабля
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2, this.y);
+                ctx.lineTo(this.x + this.width, this.y + this.height);
+                ctx.lineTo(this.x, this.y + this.height);
+                ctx.closePath();
+                ctx.fill();
+                
+                // Двигатель
+                ctx.fillStyle = powerUpActive ? '#ff0000' : '#ff9800';
+                ctx.fillRect(this.x + this.width / 4, this.y + this.height, this.width / 2, 10);
+                
+                // Щит при активном бонусе
+                if (powerUpActive && powerUpType === 'shield') {
+                    ctx.strokeStyle = '#00ff00';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+
+            update() {
+                if (leftTouch && this.x > 0) {
+                    this.x -= this.speed;
+                }
+                if (rightTouch && this.x < canvas.width - this.width) {
+                    this.x += this.speed;
+                }
+                
+                if (this.shootCooldown > 0) {
+                    this.shootCooldown--;
+                }
+            }
+        }
+
+        // Класс пуль
+        class Bullet {
+            constructor(x, y, isPowerBullet = false) {
+                this.x = x;
+                this.y = y;
+                this.width = isPowerBullet ? 8 : 4;
+                this.height = isPowerBullet ? 20 : 12;
+                this.speed = isPowerBullet ? 15 : 10;
+                this.color = isPowerBullet ? '#ff0000' : '#ffeb3b';
+                this.damage = isPowerBullet ? 2 : 1;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x - this.width / 2, this.y, this.width, this.height);
+                
+                if (this.damage > 1) {
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(this.x - this.width / 2, this.y, this.width, this.height);
+                }
+            }
+
+            update() {
+                this.y -= this.speed;
+                return this.y < 0;
+            }
+        }
+
+        // Класс астероидов
+        class Asteroid {
+            constructor() {
+                this.size = Math.random() * 30 + 20 + (level * 5);
+                this.x = Math.random() * (canvas.width - this.size);
+                this.y = -this.size;
+                this.speed = Math.random() * 3 + 2 + (level * 0.5);
+                this.color = '#78909c';
+                this.health = Math.floor(this.size / 20);
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.1;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.size / 2, this.y + this.size / 2);
+                ctx.rotate(this.rotation);
+                
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Трещины на астероиде
+                ctx.strokeStyle = '#37474f';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(
+                        Math.cos(i * Math.PI * 2 / 3) * this.size / 3,
+                        Math.sin(i * Math.PI * 2 / 3) * this.size / 3
+                    );
+                    ctx.lineTo(
+                        Math.cos((i + 1) * Math.PI * 2 / 3) * this.size / 2,
+                        Math.sin((i + 1) * Math.PI * 2 / 3) * this.size / 2
+                    );
+                    ctx.stroke();
+                }
+                
+                ctx.restore();
+            }
+
+            update() {
+                this.y += this.speed;
+                this.rotation += this.rotationSpeed;
+                return this.y > canvas.height;
+            }
+        }
+
+        // Класс бонусов
+        class PowerUp {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = 20;
+                this.speed = 3;
+                this.type = ['shield', 'rapidFire', 'doubleScore', 'life'][Math.floor(Math.random() * 4)];
+                this.colors = {
+                    shield: '#00ff00',
+                    rapidFire: '#ff0000',
+                    doubleScore: '#ffff00',
+                    life: '#ff00ff'
+                };
+                this.symbols = {
+                    shield: '🛡️',
+                    rapidFire: '🔥',
+                    doubleScore: '2️⃣',
+                    life: '❤️'
+                };
+            }
+
+            draw() {
+                ctx.fillStyle = this.colors[this.type];
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#000000';
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.symbols[this.type], this.x, this.y);
+            }
+
+            update() {
+                this.y += this.speed;
+                return this.y > canvas.height;
+            }
+        }
+
+        // Класс взрывов
+        class Explosion {
+            constructor(x, y, size) {
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.life = 1.0;
+                this.maxLife = 1.0;
+            }
+
+            draw() {
+                const radius = this.size * (1 - this.life / this.maxLife) * 2;
+                const alpha = this.life / this.maxLife;
+                
+                ctx.fillStyle = `rgba(255, 165, 0, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            update() {
+                this.life -= 0.05;
+                return this.life <= 0;
+            }
+        }
+
+        // Система частиц
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.life = 1.0;
+                this.color = color;
+                this.size = Math.random() * 3 + 1;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1.0;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1; // гравитация
+                this.life -= 0.02;
+                return this.life <= 0;
+            }
+        }
+
+        // Инициализация игры
+        function initGame() {
+            player = new Player();
+            bullets = [];
+            asteroids = [];
+            powerUps = [];
+            explosions = [];
+            particles = [];
+            
+            score = 0;
+            level = 1;
+            lives = 3;
+            asteroidsDestroyed = 0;
+            gameRunning = true;
+            gamePaused = false;
+            lastAsteroidTime = 0;
+            lastPowerUpTime = 0;
+            powerUpActive = false;
+            powerUpType = '';
+            
+            updateUI();
+            showScreen('game');
+        }
+
+        // Обновление интерфейса
+        function updateUI() {
+            uiElements.score.textContent = `Очки: ${score}`;
+            uiElements.level.textContent = `Уровень: ${level}`;
+            uiElements.lives.innerHTML = '❤️'.repeat(lives);
+            
+            // Сохранение рекордов
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('spaceDefender_highScore', highScore);
+            }
+            
+            const maxLevel = Math.max(level, parseInt(localStorage.getItem('spaceDefender_maxLevel') || '1'));
+            localStorage.setItem('spaceDefender_maxLevel', maxLevel);
+        }
+
+        // Показать экран
+        function showScreen(screenName) {
+            Object.values(screens).forEach(screen => {
+                screen.style.display = 'none';
+            });
+            
+            if (screenName === 'game') {
+                // Игровой экран
+                gamePaused = false;
+            } else {
+                screens[screenName].style.display = 'flex';
+                if (screenName !== 'pause') {
+                    gamePaused = true;
+                }
+            }
+        }
+
+        // Проверка столкновений
+        function checkCollisions() {
+            // Пули с астероидами
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                for (let j = asteroids.length - 1; j >= 0; j--) {
+                    const bullet = bullets[i];
+                    const asteroid = asteroids[j];
+                    
+                    const dx = bullet.x - (asteroid.x + asteroid.size / 2);
+                    const dy = bullet.y - (asteroid.y + asteroid.size / 2);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < asteroid.size / 2 + bullet.width / 2) {
+                        asteroid.health -= bullet.damage;
+                        
+                        // Создание частиц
+                        for (let k = 0; k < 5; k++) {
+                            particles.push(new Particle(asteroid.x + asteroid.size / 2, asteroid.y + asteroid.size / 2, '#78909c'));
+                        }
+                        
+                        if (asteroid.health <= 0) {
+                            // Уничтожение астероида
+                            explosions.push(new Explosion(asteroid.x + asteroid.size / 2, asteroid.y + asteroid.size / 2, asteroid.size));
+                            asteroids.splice(j, 1);
+                            asteroidsDestroyed++;
+                            
+                            // Шанс выпадения бонуса
+                            if (Math.random() < 0.2) {
+                                powerUps.push(new PowerUp(asteroid.x + asteroid.size / 2, asteroid.y + asteroid.size / 2));
+                            }
+                            
+                            // Очки
+                            let points = 10 * level;
+                            if (powerUpActive && powerUpType === 'doubleScore') points *= 2;
+                            score += points;
+                            
+                            audio.explosion.play().catch(() => {});
+                        }
+                        
+                        bullets.splice(i, 1);
+                        break;
+                    }
+                }
+            }
+
+            // Игрок с астероидами
+            if (!powerUpActive || powerUpType !== 'shield') {
+                for (let i = asteroids.length - 1; i >= 0; i--) {
+                    const asteroid = asteroids[i];
+                    
+                    const dx = (player.x + player.width / 2) - (asteroid.x + asteroid.size / 2);
+                    const dy = (player.y + player.height / 2) - (asteroid.y + asteroid.size / 2);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < asteroid.size / 2 + player.width / 2) {
+                        explosions.push(new Explosion(asteroid.x + asteroid.size / 2, asteroid.y + asteroid.size / 2, asteroid.size));
+                        asteroids.splice(i, 1);
+                        lives--;
+                        
+                        // Создание частиц при повреждении
+                        for (let k = 0; k < 10; k++) {
+                            particles.push(new Particle(player.x + player.width / 2, player.y + player.height / 2, '#ff0000'));
+                        }
+                        
+                        updateUI();
+                        
+                        if (lives <= 0) {
+                            gameOver();
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // Игрок с бонусами
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                
+                const dx = (player.x + player.width / 2) - powerUp.x;
+                const dy = (player.y + player.height / 2) - powerUp.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < powerUp.size + player.width / 2) {
+                    activatePowerUp(powerUp.type);
+                    powerUps.splice(i, 1);
+                    audio.powerUp.play().catch(() => {});
+                }
+            }
+        }
+
+        // Активация бонуса
+        function activatePowerUp(type) {
+            powerUpActive = true;
+            powerUpType = type;
+            powerUpEndTime = Date.now() + 10000; // 10 секунд
+            
+            uiElements.powerUp.style.display = 'block';
+            
+            switch(type) {
+                case 'shield':
+                    uiElements.powerUp.textContent = '🛡️ Щит активирован!';
+                    uiElements.powerUp.style.background = 'rgba(0, 255, 0, 0.7)';
+                    break;
+                case 'rapidFire':
+                    uiElements.powerUp.textContent = '🔥 Скорострельность!';
+                    uiElements.powerUp.style.background = 'rgba(255, 0, 0, 0.7)';
+                    break;
+                case 'doubleScore':
+                    uiElements.powerUp.textContent = '2️⃣ Удвоение очков!';
+                    uiElements.powerUp.style.background = 'rgba(255, 255, 0, 0.7)';
+                    break;
+                case 'life':
+                    lives = Math.min(lives + 1, 5);
+                    uiElements.powerUp.textContent = '❤️ +1 жизнь!';
+                    uiElements.powerUp.style.background = 'rgba(255, 0, 255, 0.7)';
+                    powerUpActive = false; // Бонус жизни мгновенный
+                    updateUI();
+                    break;
+            }
+        }
+
+        // Проверка бонусов
+        function checkPowerUps() {
+            if (powerUpActive && Date.now() > powerUpEndTime) {
+                powerUpActive = false;
+                uiElements.powerUp.style.display = 'none';
+            }
+        }
+
+        // Проверка уровня
+        function checkLevel() {
+            const nextLevelScore = level * 500;
+            if (score >= nextLevelScore) {
+                level++;
+                audio.levelUp.play().catch(() => {});
+                
+                uiElements.newLevelText.textContent = `Уровень ${level}`;
+                uiElements.nextLevelScore.textContent = (level * 500);
+                showScreen('levelUp');
+                
+                updateUI();
+            }
+        }
+
+        // Конец игры
+        function gameOver() {
+            gameRunning = false;
+            
+            uiElements.finalScore.textContent = score;
+            uiElements.finalLevel.textContent = level;
+            uiElements.asteroidsDestroyed.textContent = asteroidsDestroyed;
+            
+            // Сохранение в таблицу рекордов
+            saveToLeaderboard(score, level);
+            
+            showScreen('gameOver');
+        }
+
+        // Таблица рекордов
+        function getLeaderboard() {
+            return JSON.parse(localStorage.getItem('spaceDefender_leaderboard') || '[]');
+        }
+
+        function saveToLeaderboard(score, level) {
+            const leaderboard = getLeaderboard();
+            const playerName = `Игрок ${Math.floor(Math.random() * 1000)}`;
+            
+            leaderboard.push({
+                name: playerName,
+                score: score,
+                level: level,
+                date: new Date().toLocaleDateString()
+            });
+            
+            // Сортировка и ограничение до 10 записей
+            leaderboard.sort((a, b) => b.score - a.score);
+            if (leaderboard.length > 10) {
+                leaderboard.length = 10;
+            }
+            
+            localStorage.setItem('spaceDefender_leaderboard', JSON.stringify(leaderboard));
+        }
+
+        function displayLeaderboard() {
+            const leaderboard = getLeaderboard();
+            uiElements.leaderboardList.innerHTML = '';
+            
+            if (leaderboard.length === 0) {
+                uiElements.leaderboardList.innerHTML = '<div style="text-align: center; padding: 20px;">Пока нет рекордов!</div>';
+                return;
+            }
+            
+            leaderboard.forEach((entry, index) => {
+                const item = document.createElement('div');
+                item.className = 'leaderboard-item';
+                item.innerHTML = `
+                    <div>${index + 1}. ${entry.name}</div>
+                    <div>${entry.score} (ур. ${entry.level})</div>
+                `;
+                uiElements.leaderboardList.appendChild(item);
+            });
+        }
+
+        // Игровой цикл
+        function gameLoop() {
+            if (!gameRunning || gamePaused) return;
+            
+            // Очистка canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Фоновые звезды
+            drawStars();
+            
+            const currentTime = Date.now();
+            
+            // Создание астероидов
+            if (currentTime - lastAsteroidTime > 1000 - (level * 50)) {
+                asteroids.push(new Asteroid());
+                lastAsteroidTime = currentTime;
+            }
+            
+            // Создание бонусов
+            if (currentTime - lastPowerUpTime > 15000 && Math.random() < 0.1) {
+                powerUps.push(new PowerUp(Math.random() * canvas.width, -20));
+                lastPowerUpTime = currentTime;
+            }
+            
+            // Обновление и отрисовка игрока
+            player.update();
+            player.draw();
+            
+            // Обновление и отрисовка пуль
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                if (bullets[i].update()) {
+                    bullets.splice(i, 1);
+                } else {
+                    bullets[i].draw();
+                }
+            }
+            
+            // Обновление и отрисовка астероидов
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                if (asteroids[i].update()) {
+                    asteroids.splice(i, 1);
+                } else {
+                    asteroids[i].draw();
+                }
+            }
+            
+            // Обновление и отрисовка бонусов
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                if (powerUps[i].update()) {
+                    powerUps.splice(i, 1);
+                } else {
+                    powerUps[i].draw();
+                }
+            }
+            
+            // Обновление и отрисовка взрывов
+            for (let i = explosions.length - 1; i >= 0; i--) {
+                if (explosions[i].update()) {
+                    explosions.splice(i, 1);
+                } else {
+                    explosions[i].draw();
+                }
+            }
+            
+            // Обновление и отрисовка частиц
+            for (let i = particles.length - 1; i >= 0; i--) {
+                if (particles[i].update()) {
+                    particles.splice(i, 1);
+                } else {
+                    particles[i].draw();
+                }
+            }
+            
+            // Стрельба
+            if (shootTouch && player.shootCooldown === 0) {
+                const bulletCount = (powerUpActive && powerUpType === 'rapidFire') ? 3 : 1;
+                const cooldown = (powerUpActive && powerUpType === 'rapidFire') ? 5 : 10;
+                
+                for (let i = 0; i < bulletCount; i++) {
+                    const offset = (i - (bulletCount - 1) / 2) * 10;
+                    bullets.push(new Bullet(
+                        player.x + player.width / 2 + offset,
+                        player.y,
+                        powerUpActive && powerUpType === 'rapidFire'
+                    ));
+                }
+                
+                player.shootCooldown = cooldown;
+                audio.shoot.play().catch(() => {});
+            }
+            
+            // Проверка столкновений
+            checkCollisions();
+            
+            // Проверка бонусов
+            checkPowerUps();
+            
+            // Проверка уровня
+            checkLevel();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Отрисовка фоновых звезд
+        function drawStars() {
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 13) % canvas.width;
+                const y = (i * 7) % canvas.height;
+                const size = Math.random() * 2;
+                ctx.fillRect(x, y, size, size);
+            }
+        }
+
+        // Обработчики касаний
+        canvas.addEventListener('touchstart', function(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            
+            // Проверка на двойное касание для паузы
+            const currentTime = new Date().getTime();
+            if (currentTime - lastTapTime < 300) {
+                // Двойное касание - пауза
+                if (gameRunning && !gamePaused) {
+                    showScreen('pause');
+                }
+                lastTapTime = 0;
+            } else {
+                lastTapTime = currentTime;
+            }
+            
+            if (x < canvas.width / 2) {
+                leftTouch = true;
+            } else {
+                rightTouch = true;
+            }
+            
+            if (y > canvas.height - 100) {
+                shootTouch = true;
+            }
+        });
+
+        canvas.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            leftTouch = false;
+            rightTouch = false;
+            shootTouch = false;
+        });
+
+        canvas.addEventListener('touchmove', function(e) {
+            e.preventDefault();
+        });
+
+        // Обработчики кнопок
+        buttons.start.addEventListener('click', () => {
+            showScreen('game');
+            resizeCanvas();
+            initGame();
+            requestAnimationFrame(gameLoop);
+        });
+
+        buttons.restart.addEventListener('click', () => {
+            showScreen('game');
+            resizeCanvas();
+            initGame();
+            requestAnimationFrame(gameLoop);
+        });
+
+        buttons.menu.addEventListener('click', () => {
+            showScreen('start');
+        });
+
+        buttons.showLeaderboard.addEventListener('click', () => {
+            displayLeaderboard();
+            showScreen('leaderboard');
+        });
+
+        buttons.backToMenu.addEventListener('click', () => {
+            showScreen('start');
+        });
+
+        buttons.continue.addEventListener('click', () => {
+            showScreen('game');
+        });
+
+        buttons.resume.addEventListener('click', () => {
+            showScreen('game');
+        });
+
+        buttons.quit.addEventListener('click', () => {
+            showScreen('start');
+        });
+
+        // Загрузка рекордов
+        function loadStats() {
+            highScore = parseInt(localStorage.getItem('spaceDefender_highScore') || '0');
+            const maxLevel = parseInt(localStorage.getItem('spaceDefender_maxLevel') || '1');
+            
+            uiElements.highScore.textContent = highScore;
+            uiElements.maxLevel.textContent = maxLevel;
+        }
+
+        // Обработка изменения размера
+        window.addEventListener('resize', resizeCanvas);
+
+        // Инициализация при загрузке
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            loadStats();
+            displayLeaderboard();
+        });
+    </script>
+</body>
+</html>
